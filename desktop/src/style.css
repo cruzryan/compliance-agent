@@ -97,7 +97,11 @@ footer {
   max-width: var(--column);
   margin-inline: auto;
 }
-/* Auto margins above the hero and below the footer centre the whole view. */
+/* Auto margins above the hero and below the footer centre the whole view. When
+   the view is taller than the window they shrink to zero, so it starts at the
+   top and .app-shell scrolls. Never scale the view down with zoom: WebKit (the
+   Mac and Linux windows) does not scale vh heights with it, which pushed the
+   view below the window. */
 .hero-stage {
   margin-top: auto;
   padding-top: 8px;
