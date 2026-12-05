@@ -59,39 +59,6 @@ let availableUpdate = null;
 let installingUpdate = false;
 let lastUpdateCheck = 0;
 
-// ------------------------------------------------------------------ fit to window
-
-// The connected view always fits the window: when its content is taller than
-// the window, the whole view is scaled down instead of scrolling. Below the
-// smallest readable scale it scrolls as a last resort.
-const MIN_FIT_SCALE = 0.5;
-let fitQueued = false;
-function fitToWindow() {
-  fitQueued = false;
-  shell.style.zoom = "";
-  shell.style.height = "";
-  if (shell.classList.contains("unpaired")) return;
-  let scale = 1;
-  // Scaling widens the layout, which changes the height; settle in a few passes.
-  for (let pass = 0; pass < 3; pass += 1) {
-    const needed = shell.scrollHeight * scale;
-    const available = window.innerHeight;
-    if (needed <= available + 1) break;
-    scale = Math.max(MIN_FIT_SCALE, scale * (available / needed));
-    shell.style.zoom = String(scale);
-    shell.style.height = `${100 / scale}vh`;
-    if (scale === MIN_FIT_SCALE) break;
-  }
-}
-function scheduleFit() {
-  if (fitQueued) return;
-  fitQueued = true;
-  window.requestAnimationFrame(fitToWindow);
-}
-window.addEventListener("resize", scheduleFit);
-new MutationObserver(scheduleFit).observe(shell, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden", "class"] });
-document.fonts?.ready.then(scheduleFit);
-
 // ------------------------------------------------------------------ DOM helpers
 
 // Every string from the collector or server is inserted as text, never HTML.
@@ -298,7 +265,6 @@ function renderComingUp() {
   // card, rather than an empty one that looks like "nothing is due".
   if (!connection?.paired || !comingUpData || (!comingUpData.available && !items.length)) {
     target.hidden = true;
-    scheduleFit();
     return;
   }
   target.hidden = false;
@@ -309,7 +275,6 @@ function renderComingUp() {
       el("span", { className: "coming-up-title", text: comingUpData.audience === "you" ? "Your compliance dates" : "Compliance dates for your company" }),
       el("span", { className: "coming-up-summary", text: `Nothing due in the next ${comingUpData.days || 30} days` })
     ]));
-    scheduleFit();
     return;
   }
   const late = items.filter((i) => i.days < 0).length;
@@ -332,7 +297,6 @@ function renderComingUp() {
   });
   target.append(toggle);
   if (!comingUpOpen) {
-    scheduleFit();
     return;
   }
   const body = el("div", { className: "coming-up-body", attrs: { id: "comingUpBody" } });
@@ -372,7 +336,6 @@ function renderComingUp() {
     open
   ]));
   target.append(body);
-  scheduleFit();
 }
 
 // Reads what the background agent saved (no network). `fresh` asks the
