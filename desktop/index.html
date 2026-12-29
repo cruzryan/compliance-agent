@@ -18,7 +18,18 @@
         </div>
         <section class="connection-card" id="connectionCard" aria-live="polite"><img class="connection-mark" src="/brand/mark.png" alt="" aria-hidden="true" draggable="false" /><strong id="connectionTitle">Connect this device to Compliance Everywhere</strong><span id="connectionDescription">Sign in to send this device's read-only posture record to your workspace.</span><button id="connectDevice">Connect device</button></section>
       </section>
-      <section class="posture-zone" aria-label="Device posture"><section class="coming-up" id="comingUp" aria-label="Compliance dates coming up" hidden></section><section class="posture" id="posture" aria-live="polite"></section><section class="dashboard-verdict" id="dashboardVerdict" aria-label="What your dashboard shows" hidden></section></section>
+      <section class="posture-zone" aria-label="Device posture"><section class="coming-up" id="comingUp" aria-label="Compliance dates coming up" hidden>
+          <div class="coming-up-head">
+            <span class="coming-up-title" id="comingUpTitle"></span>
+            <span class="new-pill" id="comingUpNew" hidden></span>
+            <span class="coming-up-summary" id="comingUpSummary"></span>
+            <button class="coming-up-refresh" id="refreshDates" type="button" aria-label="Check for new dates now"><svg class="icon-refresh" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5" /><path d="M20 3.5v5h-5" /></svg><svg class="icon-done" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.6l4.2 4.2 8.8-9.4" /></svg></button>
+            <button class="coming-up-toggle" id="comingUpToggle" type="button" aria-label="Show the list of dates" aria-expanded="false" aria-controls="comingUpBody"><span class="coming-up-chevron" aria-hidden="true"></span></button>
+          </div>
+          <p class="coming-up-problem" id="comingUpProblem" hidden></p>
+          <p class="visually-hidden" id="comingUpStatus" role="status"></p>
+          <div class="coming-up-body" id="comingUpBody" hidden></div>
+        </section><section class="posture" id="posture" aria-live="polite"></section><section class="dashboard-verdict" id="dashboardVerdict" aria-label="What your dashboard shows" hidden></section></section>
       <footer>
         <div class="options">
           <button class="secondary-action" id="openOptions" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="optionsMenu">Options</button>

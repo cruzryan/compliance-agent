@@ -685,23 +685,108 @@ footer {
   border-radius: 12px;
   background: rgb(255 255 255 / 94%);
 }
-.coming-up-toggle {
+/* The top line is not a button. It holds two: the refresh arrow, and the
+   dropdown arrow, which alone opens the list. The space between them does
+   nothing, so a missed click never opens the list. */
+.coming-up-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
-  padding: 12px 18px;
-  border: 0;
-  background: transparent;
-  color: var(--ce-ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  min-height: 42px;
+  padding: 5px 10px 5px 18px;
 }
+.coming-up-refresh,
+.coming-up-toggle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ce-soft);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.coming-up-toggle {
+  margin-left: -4px;
+}
+.coming-up-refresh:hover,
+.coming-up-toggle:hover {
+  background: #e9eef7;
+  color: var(--ce-brand);
+}
+.coming-up-refresh:active {
+  background: #dce5f6;
+}
+.coming-up-refresh:focus-visible,
 .coming-up-toggle:focus-visible {
-  outline: 2px solid var(--ce-brand);
-  outline-offset: -2px;
-  border-radius: 12px;
+  outline-offset: -1px;
+}
+.coming-up-refresh svg {
+  grid-area: 1 / 1;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 0.18s ease, scale 0.18s ease;
+}
+.coming-up-refresh .icon-done {
+  opacity: 0;
+  stroke-width: 2.4;
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+}
+.coming-up-refresh.turning {
+  color: var(--ce-brand);
+  cursor: default;
+}
+.coming-up-refresh.done {
+  color: var(--ce-green);
+}
+.coming-up-refresh.done .icon-refresh {
+  opacity: 0;
+  scale: 0.5;
+}
+.coming-up-refresh.done .icon-done {
+  opacity: 1;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* 0.8s is TURN_MS in main.js, which waits for the turn to end. */
+  .coming-up-refresh.turning .icon-refresh {
+    animation: refresh-turn 0.8s cubic-bezier(0.45, 0.05, 0.35, 1) infinite;
+  }
+  .coming-up-refresh.done .icon-done {
+    transition: stroke-dashoffset 0.32s ease-out 0.08s, opacity 0.1s ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coming-up-refresh.turning .icon-refresh {
+    opacity: 0.45;
+  }
+}
+@keyframes refresh-turn {
+  to { transform: rotate(360deg); }
+}
+.coming-up-problem {
+  margin: 0;
+  padding: 0 18px 11px;
+  color: var(--ce-red);
+  font: 400 13px/1.4 var(--ce-font);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .coming-up-title {
   font: 600 14px/1.3 var(--ce-font);
@@ -718,9 +803,8 @@ footer {
 .coming-up-chevron {
   width: 7px;
   height: 7px;
-  margin-left: 2px;
-  border-right: 1.5px solid var(--ce-soft);
-  border-bottom: 1.5px solid var(--ce-soft);
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
   transform: translateY(-2px) rotate(45deg);
   transition: transform 0.15s ease;
 }
@@ -783,10 +867,7 @@ footer {
 .coming-up-row:focus-visible .coming-up-go {
   opacity: 1;
 }
-.coming-up-toggle.empty {
-  cursor: default;
-}
-.coming-up-toggle.empty .coming-up-summary {
+.coming-up.all-clear .coming-up-summary {
   color: var(--ce-green);
 }
 .coming-up-when {

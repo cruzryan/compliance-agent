@@ -175,6 +175,9 @@ const SHOWN_PER_GROUP = 3;
 const COMING_UP_EVERY = 15 * 60 * 1000;
 let comingUpData = null;
 let comingUpOpen = false;
+let datesChecking = false;
+let datesProblem = false;
+let freshLoads = 0;
 
 // --- telling you about something new ------------------------------------
 //
@@ -257,49 +260,48 @@ function daysUntil(iso) {
   return Math.round((due - today) / 86400000);
 }
 
+// The card's top line is fixed markup that is only updated here, never rebuilt:
+// the refresh arrow keeps turning and keeps keyboard focus while dates change.
 function renderComingUp() {
   const target = $("#comingUp");
-  target.replaceChildren();
-  const items = Array.isArray(comingUpData?.items) ? comingUpData.items.filter((i) => Number.isFinite(i?.days)) : [];
-  // Nothing fetched yet (a new install, or the service never answered): no
-  // card, rather than an empty one that looks like "nothing is due".
-  if (!connection?.paired || !comingUpData || (!comingUpData.available && !items.length)) {
+  const body = $("#comingUpBody");
+  body.replaceChildren();
+  body.hidden = true;
+  // Nothing read yet, or no workspace to read from.
+  if (!connection?.paired || !comingUpData) {
     target.hidden = true;
     return;
   }
   target.hidden = false;
-  if (!items.length) {
-    // Loaded and empty: say so, so an empty card never looks like a broken one.
-    target.classList.remove("has-late");
-    target.append(el("div", { className: "coming-up-toggle empty" }, [
-      el("span", { className: "coming-up-title", text: comingUpData.audience === "you" ? "Your compliance dates" : "Compliance dates for your company" }),
-      el("span", { className: "coming-up-summary", text: `Nothing due in the next ${comingUpData.days || 30} days` })
-    ]));
-    return;
-  }
+  const items = Array.isArray(comingUpData.items) ? comingUpData.items.filter((i) => Number.isFinite(i?.days)) : [];
   const late = items.filter((i) => i.days < 0).length;
   const soon = items.length - late;
   const fresh = items.filter((i) => newKeys.has(itemKey(i))).length;
+  // The service has never answered here: that is not "nothing is due".
+  const neverChecked = !comingUpData.available && !items.length;
   target.classList.toggle("has-late", late > 0);
   target.classList.toggle("has-new", fresh > 0);
-  const summary = [late ? `${late} late` : "", soon ? `${soon} coming up` : ""].filter(Boolean).join(" · ");
-  const toggle = el("button", { className: "coming-up-toggle", attrs: { type: "button", "aria-expanded": String(comingUpOpen), "aria-controls": "comingUpBody" } }, [
-    el("span", { className: "coming-up-title", text: comingUpData.audience === "you" ? "Your compliance dates" : "Compliance dates for your company" }),
-    fresh ? el("span", { className: "new-pill", text: `${fresh} new` }) : null,
-    el("span", { className: "coming-up-summary", text: summary }),
-    el("span", { className: "coming-up-chevron", attrs: { "aria-hidden": "true" } })
-  ]);
-  toggle.addEventListener("click", () => {
-    // Closing the list is what says "I have seen these": the New marks go.
-    if (comingUpOpen) markAllSeen();
-    comingUpOpen = !comingUpOpen;
-    renderComingUp();
-  });
-  target.append(toggle);
-  if (!comingUpOpen) {
-    return;
-  }
-  const body = el("div", { className: "coming-up-body", attrs: { id: "comingUpBody" } });
+  target.classList.toggle("all-clear", !items.length && !neverChecked);
+  $("#comingUpTitle").textContent = comingUpData.audience === "you" ? "Your compliance dates" : "Compliance dates for your company";
+  $("#comingUpNew").hidden = !fresh;
+  $("#comingUpNew").textContent = fresh ? `${fresh} new` : "";
+  $("#comingUpSummary").textContent = neverChecked
+    ? "Not checked yet"
+    : [late ? `${late} late` : "", soon ? `${soon} coming up` : ""].filter(Boolean).join(" · ") || `Nothing due in the next ${comingUpData.days || 30} days`;
+  const checkedAt = comingUpData.fetched_at ? new Date(comingUpData.fetched_at) : null;
+  const checkedText = checkedAt && !Number.isNaN(checkedAt.getTime()) ? friendlyTime(checkedAt) : "";
+  $("#refreshDates").title = datesChecking ? "Checking for new dates" : `Check for new dates now${checkedText ? `. Last checked ${checkedText}` : ""}`;
+  $("#comingUpProblem").hidden = !datesProblem;
+  $("#comingUpProblem").textContent = datesProblem
+    ? `We couldn't check for new dates. Check your internet connection and try again.${checkedText ? ` These dates are from ${checkedText}.` : ""}`
+    : "";
+  const toggle = $("#comingUpToggle");
+  toggle.hidden = !items.length;
+  toggle.setAttribute("aria-expanded", String(comingUpOpen && items.length > 0));
+  toggle.setAttribute("aria-label", comingUpOpen ? "Hide the list of dates" : "Show the list of dates");
+  toggle.title = comingUpOpen ? "Hide the list" : "Show the list";
+  if (!comingUpOpen || !items.length) return;
+  body.hidden = false;
   // New items first, in a group of their own, so a fresh task is the first
   // thing in the list and never sits below the fold.
   const isFresh = (i) => newKeys.has(itemKey(i));
@@ -335,30 +337,78 @@ function renderComingUp() {
     el("p", { text: "Details open in your browser, where you sign in." }),
     open
   ]));
-  target.append(body);
+}
+
+// The dropdown arrow is the only thing that opens or closes the list.
+function toggleComingUp() {
+  // Closing the list is what says "I have seen these": the New marks go.
+  if (comingUpOpen) markAllSeen();
+  comingUpOpen = !comingUpOpen;
+  renderComingUp();
+}
+
+// The refresh arrow: asks the service now instead of waiting for the next
+// background check. It always finishes the turn it is on, then shows a tick
+// when the dates were read, or says in words that they were not.
+const TURN_MS = 800;
+const TICK_MS = 1600;
+let tickTimer = 0;
+async function refreshDates() {
+  if (datesChecking) return;
+  const button = $("#refreshDates");
+  datesChecking = true;
+  window.clearTimeout(tickTimer);
+  button.classList.remove("done");
+  button.classList.add("turning");
+  button.setAttribute("aria-busy", "true");
+  $("#comingUpStatus").textContent = "Checking for new dates";
+  renderComingUp();
+  const started = performance.now();
+  const ok = await loadComingUp({ fresh: true });
+  const elapsed = performance.now() - started;
+  await new Promise((done) => window.setTimeout(done, Math.max(1, Math.ceil(elapsed / TURN_MS)) * TURN_MS - elapsed));
+  datesChecking = false;
+  button.classList.remove("turning");
+  button.removeAttribute("aria-busy");
+  renderComingUp();
+  $("#comingUpStatus").textContent = ok ? `Dates checked. ${$("#comingUpSummary").textContent}` : $("#comingUpProblem").textContent;
+  if (!ok) return;
+  button.classList.add("done");
+  tickTimer = window.setTimeout(() => button.classList.remove("done"), TICK_MS);
 }
 
 // Reads what the background agent saved (no network). `fresh` asks the
-// service first, after "Check again".
+// service first (the refresh arrow and "Check again") and returns whether it
+// answered.
 async function loadComingUp({ fresh = false } = {}) {
   if (!connection?.paired) {
     comingUpData = null;
+    datesProblem = false;
     renderComingUp();
     refreshWebFilterView();
-    return;
+    return false;
   }
+  const loadsBefore = freshLoads;
+  let ok = false;
   try {
+    if (DEMO && fresh) await new Promise((done) => window.setTimeout(done, 1200));
     const data = DEMO
-      ? { available: true, audience: "company", days: 30, items: [...DEMO_ITEMS, ...demoExtra], required: [] }
+      ? { available: true, audience: "company", days: 30, items: [...DEMO_ITEMS, ...demoExtra], required: [], fetched_at: new Date().toISOString() }
       : await invoke(fresh ? "refresh_due" : "due_soon");
+    // A saved answer read while the service was being asked is the older one.
+    if (!fresh && loadsBefore !== freshLoads) return false;
+    ok = Boolean(data?.available) && !data.stale && !data.error;
     if (data && Array.isArray(data.items)) {
       data.items = data.items.map((item) => ({ ...item, days: daysUntil(item.due) }));
     }
     comingUpData = data;
+    if (fresh || ok) datesProblem = !ok;
   } catch (error) {
     console.error("Compliance Agent could not load the coming-up dates", error);
     // Keep what is on screen: a failed read is not "nothing is due".
+    if (fresh) datesProblem = true;
   }
+  if (fresh) freshLoads += 1;
   refreshWebFilterView();
   const items = Array.isArray(comingUpData?.items) ? comingUpData.items : [];
   const seen = readStored(SEEN_KEY, null);
@@ -368,9 +418,9 @@ async function loadComingUp({ fresh = false } = {}) {
     const seenSet = new Set(seen);
     const fresh = items.filter((i) => !seenSet.has(itemKey(i)) && !newKeys.has(itemKey(i)));
     fresh.forEach((i) => newKeys.add(itemKey(i)));
-
   }
   renderComingUp();
+  return ok;
 }
 
 // ------------------------------------------------------------------ web filtering
@@ -1144,8 +1194,10 @@ async function runUninstall() {
 
 $("#checkAgain").addEventListener("click", async () => {
   await refresh();
-  await loadComingUp({ fresh: true });
+  await refreshDates();
 });
+$("#refreshDates").addEventListener("click", refreshDates);
+$("#comingUpToggle").addEventListener("click", toggleComingUp);
 $("#posture").addEventListener("click", (event) => {
   const details = event.target.closest("[data-details]");
   if (details) {

@@ -1,5 +1,5 @@
-version: 0.2.3
+version: 0.2.4
 
-- On a Mac, the window no longer pushes its content to the bottom where you can't reach it.
-- Opening your compliance dates no longer makes the text smaller. The window scrolls instead.
-- The window looks the same on Mac, Windows and Linux.
+- A refresh arrow next to your compliance dates checks for new ones right away.
+- Only the dropdown arrow opens the list of dates now, so refreshing never opens it by accident.
+- If the dates can't be checked, the card says so and shows when they were last read.
